@@ -197,6 +197,7 @@ class PullRequest(Framework.TestCase):
         self.assertEqual(
             self.pull.review_comments_url, "https://api.github.com/repos/PyGithub/PyGithub/pulls/31/comments"
         )
+        self.assertIsNone(self.pull.stack)
         self.assertEqual(self.pull.state, "closed")
         self.assertEqual(
             self.pull.statuses_url,
@@ -514,6 +515,54 @@ class PullRequest(Framework.TestCase):
 
     def testMergeWithCommitMessage(self):
         self.repo.get_pull(39).merge("Custom commit message created by PyGithub")
+
+    def testMergeAsync(self):
+        pull = self.g.withLazy(True).get_repo("Skipants/PyGithub").get_pull(2)
+        result = pull.merge_async(merge_method="squash", merge_action="direct_merge")
+        self.assertEqual(repr(result), 'PullRequestMergeAsyncResult(status="pending")')
+        self.assertEqual(result.status, "pending")
+        self.assertEqual(repr(result.details), 'PullRequestMergeAsyncResultDetails(message="Merge request enqueued.")')
+        self.assertEqual(result.details.bypass_rules, False)
+        self.assertEqual(result.details.expected_head_sha, "c1a3ca47947743ee2e60930692042183971a40eb")
+        self.assertEqual(result.details.merge_action, "direct_merge")
+        self.assertEqual(result.details.merge_method, "squash")
+        self.assertEqual(result.details.message, "Merge request enqueued.")
+        self.assertIsNone(result.details.sha)
+        self.assertEqual(result.details.uuid, "206d3dc5-4bb4-4b94-b1bb-0be08e16c1c7")
+        self.assertEqual(
+            result.url, "/repos/Skipants/PyGithub/pulls/2/merge-async/206d3dc5-4bb4-4b94-b1bb-0be08e16c1c7"
+        )
+
+        # fetch the current result of the pending merge request
+        self.assertTrue(result.update())
+        self.assertEqual(result.status, "merged")
+        self.assertEqual(result.details.message, "Pull request was merged.")
+        self.assertEqual(result.details.sha, "9c91e2bfc2c6cc0c78172d6d9a05989074bea2a7")
+        self.assertIsNone(result.details.uuid)
+
+    def testGetMergeAsyncResult(self):
+        pull = self.g.withLazy(True).get_repo("Skipants/PyGithub").get_pull(2)
+        result = pull.get_merge_async_result("206d3dc5-4bb4-4b94-b1bb-0be08e16c1c7")
+        self.assertEqual(result.status, "merged")
+        self.assertEqual(result.details.message, "Pull request was merged.")
+        self.assertEqual(result.details.sha, "9c91e2bfc2c6cc0c78172d6d9a05989074bea2a7")
+
+    def testStack(self):
+        pull = self.g.withLazy(True).get_repo("Skipants/PyGithub").get_pull(2)
+        stack = pull.stack
+        self.assertEqual(repr(stack), "PullRequestStack(number=4)")
+        self.assertEqual(stack.base.ref, "main")
+        self.assertEqual(stack.base.sha, "c46b5024eb09a44294ebb16cd710b4d814d0af02")
+        self.assertEqual(stack.id, 5380283)
+        self.assertEqual(stack.number, 4)
+        self.assertEqual(stack.position, 2)
+        self.assertEqual(stack.size, 3)
+        self.assertEqual(stack.url, "https://api.github.com/repos/Skipants/PyGithub/stacks/4")
+        # the stack fetches the attributes that the pull request does not provide
+        self.assertEqual(stack.open, True)
+        self.assertListKeyEqual(stack.pull_requests, lambda p: p.number, [1, 2, 3])
+        self.assertEqual(stack.position, 2)
+        self.assertEqual(stack.size, 3)
 
     def testAddAndRemoveAssignees(self):
         user1 = "jayfk"

@@ -1,0 +1,11 @@
+https
+GET
+api.github.com
+None
+/repos/Skipants/PyGithub/pulls/2/merge-async/206d3dc5-4bb4-4b94-b1bb-0be08e16c1c7
+{'User-Agent': 'PyGithub/Python', 'Authorization': 'token private_token_removed'}
+None
+200
+[('X-XSS-Protection', '0'), ('X-OAuth-Scopes', 'gist, read:org, repo, workflow'), ('x-github-edge-region', 'iad'), ('x-github-api-version-selected', '2022-11-28'), ('Access-Control-Expose-Headers', 'ETag, Link, Location, Retry-After, X-GitHub-OTP, X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Used, X-RateLimit-Resource, X-RateLimit-Reset, X-OAuth-Scopes, X-Accepted-OAuth-Scopes, X-Poll-Interval, X-GitHub-Media-Type, X-GitHub-SSO, X-GitHub-Request-Id, Deprecation, Sunset, Warning'), ('Content-Type', 'application/json; charset=utf-8'), ('X-RateLimit-Limit', '5000'), ('Cache-Control', 'private, max-age=60, s-maxage=60'), ('X-RateLimit-Remaining', '4922'), ('X-RateLimit-Reset', '1797526961'), ('X-GitHub-Request-Id', 'D298:1F393E:19D82F:49B888:6B241153'), ('X-RateLimit-Resource', 'core'), ('Vary', 'Accept, Authorization, Cookie, X-GitHub-OTP,Accept-Encoding, Accept, X-Requested-With'), ('Server', 'github.com'), ('X-GitHub-Media-Type', 'github.v3; format=json'), ('ETag', 'W/"3a08b59e2793a204f8cbc2114cb326f89d382e17e1cb6fee7e7ea7dd91b6dca3"'), ('Date', 'Thu, 17 Dec 2026 16:44:03 GMT'), ('Referrer-Policy', 'origin-when-cross-origin, strict-origin-when-cross-origin'), ('X-Frame-Options', 'deny'), ('x-oauth-client-id', '178c6fc778ccc68e1d6a'), ('Strict-Transport-Security', 'max-age=31536000; includeSubdomains; preload'), ('Access-Control-Allow-Origin', '*'), ('Transfer-Encoding', 'chunked'), ('X-Accepted-OAuth-Scopes', ''), ('X-Content-Type-Options', 'nosniff'), ('X-RateLimit-Used', '78'), ('Content-Security-Policy', "default-src 'none'"), ('Content-Encoding', 'gzip')]
+{"status":"merged","details":{"message":"Pull request was merged.","sha":"9c91e2bfc2c6cc0c78172d6d9a05989074bea2a7"}}
+

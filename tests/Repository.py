@@ -2513,6 +2513,56 @@ class Repository(Framework.TestCase):
             },
         )
 
+    def testCreateStack(self):
+        repo = self.g.withLazy(True).get_repo("Skipants/PyGithub")
+        stack = repo.create_stack([1, repo.get_pull(2)])
+        self.assertEqual(repr(stack), "PullRequestStack(number=4)")
+        self.assertEqual(stack.base.ref, "main")
+        self.assertEqual(stack.created_at, datetime(2026, 12, 17, 16, 41, 13, tzinfo=timezone.utc))
+        self.assertEqual(stack.id, 5380283)
+        self.assertEqual(stack.node_id, "PRS_kwDOWXaTI84AUhi7")
+        self.assertEqual(stack.number, 4)
+        self.assertEqual(stack.open, True)
+        self.assertListKeyEqual(stack.pull_requests, lambda p: p.number, [1, 2])
+        self.assertListKeyEqual(stack.pull_requests, lambda p: p.title, ["Stack test 1", "Stack test 2"])
+        self.assertEqual(stack.url, "https://api.github.com/repos/Skipants/PyGithub/stacks/4")
+
+    def testGetStack(self):
+        repo = self.g.withLazy(True).get_repo("Skipants/PyGithub")
+        stack = repo.get_stack(4)
+        self.assertEqual(stack.number, 4)
+        self.assertEqual(stack.id, 5380283)
+        self.assertEqual(stack.url, "https://api.github.com/repos/Skipants/PyGithub/stacks/4")
+        self.assertEqual(stack.base.ref, "main")
+        self.assertListKeyEqual(stack.pull_requests, lambda p: p.number, [1, 2])
+
+    def testGetStacks(self):
+        repo = self.g.withLazy(True).get_repo("Skipants/PyGithub")
+        stacks = repo.get_stacks()
+        self.assertEqual(stacks.totalCount, 1)
+        stack = stacks[0]
+        self.assertEqual(stack.base.ref, "main")
+        self.assertEqual(stack.created_at, datetime(2026, 12, 17, 16, 41, 13, tzinfo=timezone.utc))
+        self.assertEqual(stack.id, 5380283)
+        self.assertEqual(stack.node_id, "PRS_kwDOWXaTI84AUhi7")
+        self.assertEqual(stack.number, 4)
+        self.assertEqual(stack.open, True)
+        self.assertEqual(stack.url, "https://api.github.com/repos/Skipants/PyGithub/stacks/4")
+        self.assertListKeyEqual(stack.pull_requests, lambda p: p.number, [1, 2, 3])
+        pull = stack.pull_requests[0]
+        self.assertEqual(pull.draft, False)
+        self.assertEqual(pull.head.ref, "stack-test-1")
+        self.assertEqual(pull.head.sha, "1b9ddb140dbb605ed7d7be776b749aba3ab4fa69")
+        self.assertIsNone(pull.merged_at)
+        self.assertEqual(pull.state, "open")
+        # the pull request fetches the attributes that the listed stack does not provide
+        self.assertEqual(pull.title, "Stack test 1")
+
+    def testGetStacksWithPullRequest(self):
+        repo = self.g.withLazy(True).get_repo("Skipants/PyGithub")
+        self.assertListKeyEqual(repo.get_stacks(pull_request=2), lambda s: s.number, [4])
+        self.assertListKeyEqual(repo.get_stacks(pull_request=repo.get_pull(3)), lambda s: s.number, [4])
+
     def testCreateRuleset(self):
         ruleset = self.repo.create_ruleset(
             name="new rule set",

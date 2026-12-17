@@ -233,6 +233,7 @@ import github.Project
 import github.PublicKey
 import github.PullRequest
 import github.PullRequestComment
+import github.PullRequestStack
 import github.Referrer
 import github.RepoCodeSecurityConfig
 import github.RepositoryAdvisory
@@ -327,6 +328,7 @@ if TYPE_CHECKING:
     from github.PublicKey import PublicKey
     from github.PullRequest import PullRequest
     from github.PullRequestComment import PullRequestComment
+    from github.PullRequestStack import PullRequestStack
     from github.Referrer import Referrer
     from github.RepoCodeSecurityConfig import RepoCodeSecurityConfig
     from github.RepositoryAdvisory import RepositoryAdvisory
@@ -2201,6 +2203,25 @@ class Repository(CompletableGithubObject):
 
         return github.SourceImport.SourceImport(self._requester, headers, data, completed=False)
 
+    def create_stack(self, pull_requests: list[PullRequest | int]) -> PullRequestStack:
+        """
+        :calls: `POST /repos/{owner}/{repo}/stacks <https://docs.github.com/en/rest/pulls/stacks#create-a-pull-request-stack>`_
+        :param pull_requests: list of :class:`github.PullRequest.PullRequest` or int, from the bottom of the stack to the top
+        :rtype: :class:`github.PullRequestStack.PullRequestStack`
+        """
+        assert isinstance(pull_requests, list), pull_requests
+        assert all(isinstance(element, (github.PullRequest.PullRequest, int)) for element in pull_requests), (
+            pull_requests
+        )
+        post_parameters = {
+            "pull_requests": [
+                pull_request.number if isinstance(pull_request, github.PullRequest.PullRequest) else pull_request
+                for pull_request in pull_requests
+            ]
+        }
+        headers, data = self._requester.requestJsonAndCheck("POST", f"{self.url}/stacks", input=post_parameters)
+        return github.PullRequestStack.PullRequestStack(self._requester, headers, data, completed=True)
+
     def delete(self) -> None:
         """
         :calls: `DELETE /repos/{owner}/{repo} <https://docs.github.com/en/rest/reference/repos>`_
@@ -3659,6 +3680,35 @@ class Repository(CompletableGithubObject):
             return None
         else:
             return github.SourceImport.SourceImport(self._requester, headers, data, completed=True)
+
+    def get_stack(self, number: int) -> PullRequestStack:
+        """
+        :calls: `GET /repos/{owner}/{repo}/stacks/{stack_number} <https://docs.github.com/en/rest/pulls/stacks#get-a-pull-request-stack>`_
+        :param number: integer
+        :rtype: :class:`github.PullRequestStack.PullRequestStack`
+        """
+        assert isinstance(number, int), number
+        url = f"{self.url}/stacks/{number}"
+        return github.PullRequestStack.PullRequestStack(self._requester, url=url, attributes={"number": number})
+
+    def get_stacks(self, pull_request: Opt[PullRequest | int] = NotSet) -> PaginatedList[PullRequestStack]:
+        """
+        :calls: `GET /repos/{owner}/{repo}/stacks <https://docs.github.com/en/rest/pulls/stacks#list-pull-request-stacks>`_
+        :param pull_request: :class:`github.PullRequest.PullRequest` or int, filter to the stack that contains this pull request
+        :rtype: :class:`PaginatedList` of :class:`github.PullRequestStack.PullRequestStack`
+        """
+        assert is_optional(pull_request, (github.PullRequest.PullRequest, int)), pull_request
+        url_parameters: dict[str, Any] = {}
+        if is_defined(pull_request):
+            url_parameters["pull_request"] = (
+                pull_request.number if isinstance(pull_request, github.PullRequest.PullRequest) else pull_request
+            )
+        return PaginatedList(
+            github.PullRequestStack.PullRequestStack,
+            self._requester,
+            f"{self.url}/stacks",
+            url_parameters,
+        )
 
     def get_stargazers(self) -> PaginatedList[NamedUser]:
         """

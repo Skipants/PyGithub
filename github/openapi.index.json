@@ -30,6 +30,8 @@
   },
   "ignored OpenAPI schemas": [
     "/components/schemas/empty-object",
-    "/paths/\"/repos/{owner}/{repo}/deployments\"/post/responses/202/content/\"application/json\"/schema"
+    "/paths/\"/repos/{owner}/{repo}/deployments\"/post/responses/202/content/\"application/json\"/schema",
+    "/paths//repos/{owner}/{repo}/stacks/post/responses/201/content/application/json/schema/properties/base",
+    "/paths//repos/{owner}/{repo}/stacks/{stack_number}/get/responses/200/content/application/json/schema/properties/base"
   ]
 }

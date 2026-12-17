@@ -61,6 +61,9 @@ class PullRequestPart(NonCompletableGithubObject):
     - /components/schemas/pull-request-minimal/properties/head
     - /components/schemas/pull-request-simple/properties/base
     - /components/schemas/pull-request-simple/properties/head
+    - /components/schemas/pull-request-stack-minimal/properties/base
+    - /components/schemas/pull-request-stack-minimal/properties/pull_requests/items/properties/head
+    - /components/schemas/pull-request-stack/properties/base
     - /components/schemas/pull-request/properties/base
     - /components/schemas/pull-request/properties/head
 

@@ -79,6 +79,7 @@
 
 from __future__ import annotations
 
+import re
 import urllib.parse
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
@@ -94,9 +95,11 @@ import github.NamedUser
 import github.Organization
 import github.PaginatedList
 import github.PullRequestComment
+import github.PullRequestMergeAsyncResult
 import github.PullRequestMergeStatus
 import github.PullRequestPart
 import github.PullRequestReview
+import github.PullRequestStack
 import github.Team
 import github.TimelineEvent
 from github import Consts
@@ -124,9 +127,11 @@ if TYPE_CHECKING:
     from github.Milestone import Milestone
     from github.NamedUser import NamedUser
     from github.PullRequestComment import PullRequestComment
+    from github.PullRequestMergeAsyncResult import PullRequestMergeAsyncResult
     from github.PullRequestMergeStatus import PullRequestMergeStatus
     from github.PullRequestPart import PullRequestPart
     from github.PullRequestReview import PullRequestReview
+    from github.PullRequestStack import PullRequestStack
     from github.Team import Team
     from github.TimelineEvent import TimelineEvent
 
@@ -153,6 +158,8 @@ class PullRequest(CompletableGithubObject):
     - /components/schemas/pull-request
     - /components/schemas/pull-request-minimal
     - /components/schemas/pull-request-simple
+    - /components/schemas/pull-request-stack-minimal/properties/pull_requests/items
+    - /components/schemas/pull-request-stack-pull-request
 
     """
 
@@ -199,6 +206,7 @@ class PullRequest(CompletableGithubObject):
         self._review_comment_url: Attribute[str] = NotSet
         self._review_comments: Attribute[int] = NotSet
         self._review_comments_url: Attribute[str] = NotSet
+        self._stack: Attribute[PullRequestStack | None] = NotSet
         self._state: Attribute[str] = NotSet
         self._statuses_url: Attribute[str] = NotSet
         self._title: Attribute[str] = NotSet
@@ -418,6 +426,14 @@ class PullRequest(CompletableGithubObject):
     def review_comments_url(self) -> str:
         self._completeIfNotSet(self._review_comments_url)
         return self._review_comments_url.value
+
+    @property
+    def stack(self) -> PullRequestStack | None:
+        """
+        The stack that this pull request belongs to, None if this pull request is not in a stack.
+        """
+        self._completeIfNotSet(self._stack)
+        return self._stack.value
 
     @property
     def state(self) -> str:
@@ -963,6 +979,66 @@ class PullRequest(CompletableGithubObject):
 
         return github.PullRequestMergeStatus.PullRequestMergeStatus(self._requester, headers, data)
 
+    def merge_async(
+        self,
+        commit_message: Opt[str] = NotSet,
+        commit_title: Opt[str] = NotSet,
+        merge_method: Opt[str] = NotSet,
+        sha: Opt[str] = NotSet,
+        merge_action: Opt[str] = NotSet,
+        bypass_rules: Opt[bool] = NotSet,
+    ) -> PullRequestMergeAsyncResult:
+        """
+        Merges this pull request in the background, or adds it to a merge queue. This is the required way to merge a
+        stacked pull request, it also merges all open pull requests below this pull request in the stack.
+
+        Call :meth:`github.PullRequestMergeAsyncResult.PullRequestMergeAsyncResult.update` on the returned result
+        until its status is no longer "pending".
+
+        :calls: `PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge-async <https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request-asynchronously>`_
+        :param commit_message: string
+        :param commit_title: string
+        :param merge_method: string, one of "merge", "squash" or "rebase"
+        :param sha: string
+        :param merge_action: string, one of "default", "direct_merge" or "merge_queue"
+        :param bypass_rules: bool
+        :rtype: :class:`github.PullRequestMergeAsyncResult.PullRequestMergeAsyncResult`
+        """
+        assert is_optional(commit_message, str), commit_message
+        assert is_optional(commit_title, str), commit_title
+        assert is_optional(merge_method, str), merge_method
+        assert is_optional(sha, str), sha
+        assert is_optional(merge_action, str), merge_action
+        assert is_optional(bypass_rules, bool), bypass_rules
+        put_parameters = NotSet.remove_unset_items(
+            {
+                "commit_message": commit_message,
+                "commit_title": commit_title,
+                "merge_method": merge_method,
+                "sha": sha,
+                "merge_action": merge_action,
+                "bypass_rules": bypass_rules,
+            }
+        )
+        headers, data = self._requester.requestJsonAndCheck("PUT", f"{self.url}/merge-async", input=put_parameters)
+        # only a pending merge request has a uuid, and with that a url to fetch its current result from
+        uuid = data.get("details", {}).get("uuid")
+        url = f"{self.url}/merge-async/{uuid}" if uuid else None
+        return github.PullRequestMergeAsyncResult.PullRequestMergeAsyncResult(
+            self._requester, headers, data, completed=True, url=url
+        )
+
+    def get_merge_async_result(self, uuid: str) -> PullRequestMergeAsyncResult:
+        """
+        :calls: `GET /repos/{owner}/{repo}/pulls/{pull_number}/merge-async/{uuid} <https://docs.github.com/en/rest/pulls/pulls#get-the-result-of-an-asynchronous-merge>`_
+        :param uuid: string
+        :rtype: :class:`github.PullRequestMergeAsyncResult.PullRequestMergeAsyncResult`
+        """
+        assert isinstance(uuid, str), uuid
+        uuid = urllib.parse.quote(uuid, safe="")
+        url = f"{self.url}/merge-async/{uuid}"
+        return github.PullRequestMergeAsyncResult.PullRequestMergeAsyncResult(self._requester, url=url)
+
     def add_to_assignees(self, *assignees: NamedUser | str) -> None:
         """
         :calls: `POST /repos/{owner}/{repo}/issues/{issue_number}/assignees <https://docs.github.com/en/rest/issues/assignees?apiVersion=2022-11-28#add-assignees-to-an-issue>`_
@@ -1159,6 +1235,14 @@ class PullRequest(CompletableGithubObject):
             self._review_comments = self._makeIntAttribute(attributes["review_comments"])
         if "review_comments_url" in attributes:  # pragma no branch
             self._review_comments_url = self._makeStringAttribute(attributes["review_comments_url"])
+        if "stack" in attributes:  # pragma no branch
+            stack = attributes["stack"]
+            # The stack of a pull request comes without url, it refers to the repository of the pull request:
+            # .../repos/{owner}/{repo}/pulls/{pull_number} -> .../repos/{owner}/{repo}/stacks/{stack_number}
+            match = re.fullmatch(r"(.*?/repos/[^/]+/[^/]+)/pulls/[^/]+", attributes.get("url") or "")
+            if match and isinstance(stack, dict) and "number" in stack:
+                stack = {"url": f"{match.group(1)}/stacks/{stack['number']}", **stack}
+            self._stack = self._makeClassAttribute(github.PullRequestStack.PullRequestStack, stack)
         if "state" in attributes:  # pragma no branch
             self._state = self._makeStringAttribute(attributes["state"])
         if "statuses_url" in attributes:  # pragma no branch

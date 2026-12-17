@@ -60,3 +60,46 @@ Add and modify Pull Request comment
     >>> comment.edit("This is a modified comment")
     >>> comment.body
     'This is a modified comment'
+
+Create and inspect a stack of Pull Requests
+-------------------------------------------
+
+A stack is an ordered series of pull requests, where the base branch of each pull request is the head branch
+of the pull request below it.
+
+.. code-block:: python
+
+    >>> repo = g.get_repo("PyGithub/PyGithub")
+    >>> stack = repo.create_stack([664, 665])
+    >>> stack
+    PullRequestStack(number=667)
+    >>> stack.add_to_pull_requests(666)
+    >>> [pr.number for pr in stack.pull_requests]
+    [664, 665, 666]
+    >>> pr = repo.get_pull(665)
+    >>> pr.stack.number
+    667
+    >>> pr.stack.position
+    2
+    >>> pr.stack.base.ref
+    'master'
+
+Merge a stack of Pull Requests
+------------------------------
+
+A stacked pull request has to be merged asynchronously. This also merges all open pull requests below it in the stack.
+
+.. code-block:: python
+
+    >>> pr = repo.get_pull(665)
+    >>> result = pr.merge_async(merge_method="squash")
+    >>> result.status
+    'pending'
+    >>> while result.status == "pending":
+    ...    time.sleep(1)
+    ...    result.update()
+    ...
+    >>> result.status
+    'merged'
+    >>> result.details.sha
+    '9c91e2bfc2c6cc0c78172d6d9a05989074bea2a7'
